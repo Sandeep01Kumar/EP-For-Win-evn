@@ -200,9 +200,13 @@ Server closed. Exiting with status 0.
 
 The port is released when those two lines appear, so the server can be started again immediately. Pressing `CTRL+C` a second time during shutdown does nothing. If connections are still open five seconds after the signal, the process prints `Server did not close within 5000ms. Forcing exit.` and stops with status `0` rather than hanging.
 
+If `server.close()` itself reports an error, the server prints `Server close reported an error: <message>` on stderr between those two lines and still exits with status `0`.
+
 `SIGTERM` and `SIGHUP` are not intercepted, so they terminate the process with the default status of `128 + signal number` (`143` for `SIGTERM`, `129` for `SIGHUP`) and no shutdown lines.
 
 When the server was started with `npm start`, npm runs it as a child process: the two shutdown lines above still appear and the port is still released, while npm's own status reports the interruption rather than the server's clean stop. Read those two lines and the released port as the sign of a clean shutdown, not npm's exit status.
+
+On Windows, `npm start` runs the server through the `cmd.exe` batch wrapper `npm.cmd`. In a `cmd.exe` console that wrapper asks `Terminate batch job (Y/N)?` once the two shutdown lines above have appeared and the port is released, and the shell waits until you answer it: type `Y` and press Enter to return to the command prompt. In PowerShell, and with `node server.js` in either console, the two lines appear and the prompt returns with no wrapper question.
 
 ## Project structure
 
@@ -232,5 +236,7 @@ PORT=3001 npm start
 or, on Windows PowerShell, `$env:PORT = '3001'; npm start`. The number in the first line is the port that was requested, so it reads `4000` when you ran with `PORT=4000`.
 
 **Any other bind failure** prints `Failed to start server on port <PORT>: <err.message>` and exits with status `1`.
+
+**An error after startup** prints `Server error on port <PORT> after startup: <message>` on stderr and exits with status `1`. This is any error other than `EADDRINUSE` reported by the server once the port is already bound, so the startup line has appeared before it.
 
 **The server refuses to start at all.** An invalid `PORT` exits with status `1` before binding and prints the two lines quoted in section 7; set a whole number between `1024` and `65535` and start it again.
