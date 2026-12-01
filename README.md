@@ -83,6 +83,8 @@ Requests behave as follows:
 | `GET /` | `404` | `Not Found` |
 | `GET /Hello` | `404` | `Not Found` |
 | `GET /hello/extra` | `404` | `Not Found` |
+| `GET /hello/` | `404` | `Not Found` |
+| `GET //evil/hello` | `404` | `Not Found` |
 
 Routing compares the method and the path exactly. The query string is not part of the route, so `GET /hello?x=1` reaches the same handler as `GET /hello`. Only `GET` is registered, so any other method on `/hello` receives the `404` contract.
 
@@ -229,6 +231,6 @@ PORT=3001 npm start
 
 or, on Windows PowerShell, `$env:PORT = '3001'; npm start`. The number in the first line is the port that was requested, so it reads `4000` when you ran with `PORT=4000`.
 
-**Any other bind failure** prints `Failed to start server on port <PORT>: <message>` and exits with status `1`.
+**Any other bind failure** prints `Failed to start server on port <PORT>: <err.message>` and exits with status `1`.
 
 **The server refuses to start at all.** An invalid `PORT` exits with status `1` before binding and prints the two lines quoted in section 7; set a whole number between `1024` and `65535` and start it again.
