@@ -24,10 +24,7 @@ function sendText(res, statusCode, body) {
 }
 
 function logRequest(req, pathname) {
-  const controlCharacters = /[\x00-\x1f\x7f]/g;
-  const method = req.method.replace(controlCharacters, '?');
-  const loggedPathname = pathname.replace(controlCharacters, '?');
-  console.log(`[${new Date().toISOString()}] ${method} ${loggedPathname}`);
+  console.log(`[${new Date().toISOString()}] ${req.method} ${pathname}`);
 }
 
 function getPathname(req) {
