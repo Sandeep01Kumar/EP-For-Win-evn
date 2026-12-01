@@ -7,7 +7,7 @@ const MIN_PORT = 1024;
 const MAX_PORT = 65535;
 
 const ROUTES = Object.freeze({
-  '/hello': { GET: handleHello }
+  '/hello': Object.freeze({ GET: handleHello })
 });
 
 function handleHello(req, res) {
@@ -24,7 +24,10 @@ function sendText(res, statusCode, body) {
 }
 
 function logRequest(req, pathname) {
-  console.log('[' + new Date().toISOString() + '] ' + req.method + ' ' + pathname);
+  const controlCharacters = /[\x00-\x1f\x7f]/g;
+  const method = req.method.replace(controlCharacters, '?');
+  const loggedPathname = pathname.replace(controlCharacters, '?');
+  console.log(`[${new Date().toISOString()}] ${method} ${loggedPathname}`);
 }
 
 function getPathname(req) {
@@ -54,12 +57,11 @@ function createServer() {
 }
 
 function fail(message) {
-  console.error(
-    message + '\n' +
-      'Server not started. Set PORT to a free port between ' + MIN_PORT +
-      ' and ' + MAX_PORT + ', for example: PORT=' + DEFAULT_PORT + ' npm start'
+  process.stderr.write(
+    `${message}\nServer not started. Set PORT to a free port between ${MIN_PORT} ` +
+      `and ${MAX_PORT}, for example: PORT=${DEFAULT_PORT} npm start\n`,
+    () => process.exit(1)
   );
-  process.exit(1);
 }
 
 function resolvePort(rawPort) {
@@ -68,21 +70,22 @@ function resolvePort(rawPort) {
   }
 
   const value = rawPort.trim();
-
-  if (!/^\d+$/.test(value)) {
-    fail(
-      'Invalid PORT value "' + rawPort + '": expected a whole number between ' +
-        MIN_PORT + ' and ' + MAX_PORT + '.'
-    );
-  }
-
   const port = Number(value);
+
+  if (!/^\d+$/.test(value) || !Number.isFinite(port)) {
+    fail(
+      `Invalid PORT value "${rawPort}": expected a whole number between ` +
+        `${MIN_PORT} and ${MAX_PORT}.`
+    );
+    return null;
+  }
 
   if (port < MIN_PORT || port > MAX_PORT) {
     fail(
-      'Invalid PORT value "' + rawPort + '": ' + port + ' is outside the permitted range ' +
-        MIN_PORT + '-' + MAX_PORT + '.'
+      `Invalid PORT value "${rawPort}": ${port} is outside the permitted range ` +
+        `${MIN_PORT}-${MAX_PORT}.`
     );
+    return null;
   }
 
   return port;
@@ -90,24 +93,31 @@ function resolvePort(rawPort) {
 
 function startServer(port) {
   server = createServer();
+  let listening = false;
 
   server.on('error', (error) => {
     if (error.code === 'EADDRINUSE') {
       process.stderr.write(
-        'Port ' + port + ' is already in use (EADDRINUSE). Another process is listening on it; ' +
-          'set PORT to a free port, for example: PORT=3001 npm start\n',
+        `Port ${port} is already in use (EADDRINUSE). Another process is listening on it; ` +
+          `set PORT to a free port, for example: PORT=3001 npm start\n`,
+        () => process.exit(1)
+      );
+    } else if (listening) {
+      process.stderr.write(
+        `Server error on port ${port} after startup: ${error.message}\n`,
         () => process.exit(1)
       );
     } else {
       process.stderr.write(
-        'Failed to start server on port ' + port + ': ' + error.message + '\n',
+        `Failed to start server on port ${port}: ${error.message}\n`,
         () => process.exit(1)
       );
     }
   });
 
   server.listen(port, () => {
-    console.log('Server listening on port ' + port);
+    listening = true;
+    console.log(`Server listening on port ${port}`);
   });
 }
 
@@ -121,7 +131,10 @@ function shutdown() {
   shuttingDown = true;
   console.log('Received SIGINT. Shutting down server.');
 
-  server.close(() => {
+  server.close((error) => {
+    if (error) {
+      process.stderr.write(`Server close reported an error: ${error.message}\n`);
+    }
     console.log('Server closed. Exiting with status 0.');
     process.exitCode = 0;
   });
@@ -137,12 +150,16 @@ function shutdown() {
 
   // Unref'd so the guard timer can never hold the process open by itself.
   setTimeout(() => {
-    console.log('Server did not close within 5000ms. Forcing exit.');
-    process.exit(0);
+    process.stderr.write(
+      'Server did not close within 5000ms. Forcing exit.\n',
+      () => process.exit(0)
+    );
   }, 5000).unref();
 }
 
 const port = resolvePort(process.env.PORT);
 
-startServer(port);
-process.on('SIGINT', shutdown);
+if (port !== null) {
+  startServer(port);
+  process.on('SIGINT', shutdown);
+}
