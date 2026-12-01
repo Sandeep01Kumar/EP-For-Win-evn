@@ -28,7 +28,7 @@ function logRequest(req, pathname) {
 }
 
 function getPathname(req) {
-  const target = req.url === undefined || req.url === '' ? '/' : req.url;
+  const target = req.url;
   // Matching and the log line both use the pathname, so the query string is stripped.
   const queryStart = target.indexOf('?');
   return queryStart === -1 ? target : target.slice(0, queryStart);
@@ -54,10 +54,10 @@ function createServer() {
 }
 
 function fail(message) {
-  console.error(message);
   console.error(
-    'Server not started. Set PORT to a free port between 1024 and 65535, ' +
-      'for example: PORT=3000 npm start'
+    message + '\n' +
+      'Server not started. Set PORT to a free port between ' + MIN_PORT +
+      ' and ' + MAX_PORT + ', for example: PORT=' + DEFAULT_PORT + ' npm start'
   );
   process.exit(1);
 }
@@ -71,7 +71,7 @@ function resolvePort(rawPort) {
 
   if (!/^\d+$/.test(value)) {
     fail(
-      'Invalid PORT value "' + value + '": expected a whole number between ' +
+      'Invalid PORT value "' + rawPort + '": expected a whole number between ' +
         MIN_PORT + ' and ' + MAX_PORT + '.'
     );
   }
@@ -80,7 +80,7 @@ function resolvePort(rawPort) {
 
   if (port < MIN_PORT || port > MAX_PORT) {
     fail(
-      'Invalid PORT value "' + value + '": ' + port + ' is outside the permitted range ' +
+      'Invalid PORT value "' + rawPort + '": ' + port + ' is outside the permitted range ' +
         MIN_PORT + '-' + MAX_PORT + '.'
     );
   }
@@ -93,14 +93,17 @@ function startServer(port) {
 
   server.on('error', (error) => {
     if (error.code === 'EADDRINUSE') {
-      console.error(
+      process.stderr.write(
         'Port ' + port + ' is already in use (EADDRINUSE). Another process is listening on it; ' +
-          'set PORT to a free port, for example: PORT=3001 npm start'
+          'set PORT to a free port, for example: PORT=3001 npm start\n',
+        () => process.exit(1)
       );
     } else {
-      console.error('Failed to start server on port ' + port + ': ' + error.message);
+      process.stderr.write(
+        'Failed to start server on port ' + port + ': ' + error.message + '\n',
+        () => process.exit(1)
+      );
     }
-    process.exit(1);
   });
 
   server.listen(port, () => {
