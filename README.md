@@ -64,7 +64,7 @@ curl -s -D - -o /dev/null http://localhost:3000/hello
 
 That prints `HTTP/1.1 200 OK` followed by `Content-Type: text/plain` and `Content-Length: 11`.
 
-The same command against any other path prints `HTTP/1.1 404 Not Found` followed by the same `Content-Type: text/plain` and a `Content-Length: 9` for the nine-byte `Not Found` body:
+The same check on a path the server does not serve prints `HTTP/1.1 404 Not Found` followed by `Content-Type: text/plain` and `Content-Length: 9` for the nine-byte `Not Found` body:
 
 ```bash
 curl -s -D - -o /dev/null http://localhost:3000/invalid
@@ -79,6 +79,14 @@ curl -X POST http://localhost:3000/hello
 The body comes back as `Not Found`.
 
 Use the `-D -` form above rather than `curl -I` when you want to inspect the headers: `curl -I` sends a `HEAD` request, `HEAD` is not `GET`, so `/hello` correctly answers it with the `404` route. In Windows PowerShell the same three checks run as `curl.exe http://localhost:3000/hello`, `curl.exe http://localhost:3000/invalid` and `curl.exe -s -D - -o NUL http://localhost:3000/hello`.
+
+To measure how long a request takes, time the whole round trip on the client. `curl` reports it in seconds:
+
+```bash
+curl -s -o /dev/null -w '%{time_total}\n' http://localhost:3000/hello
+```
+
+A loopback sample sits far below `0.010`, the ten-millisecond bound the server is built to meet. In Windows PowerShell the same measurement runs as `curl.exe -s -o NUL -w '%{time_total}\n' http://localhost:3000/hello`.
 
 ## Expected output
 
@@ -107,6 +115,26 @@ and a request to `/invalid` shows:
 Not Found
 ```
 
+If port 3000 is already taken — by an earlier `node server.js` you left running, for example — a second `node server.js` binds nothing and writes this line to stderr, not stdout:
+
+```text
+Startup error: port 3000 is already in use (EADDRINUSE). Stop the process using this port, or set PORT to a free port and start again.
+```
+
+The second process exits with status `1`, and the first keeps serving requests. On macOS, Linux or Git Bash, `echo $?` reports that status when run immediately after the command in the same shell:
+
+```bash
+node server.js; echo $?
+```
+
+```text
+1
+```
+
+In Windows PowerShell the same failure is produced, and its status reported, by `node server.js; $LASTEXITCODE`, which prints `1`.
+
+Any other failure to bind — one the operating system refuses for a different reason — ends the same way, with the same exit status `1` and a stderr line of the form `Startup error: could not start server on port <PORT> (<code>): <message>`, in which the port, the operating system's error code and its message are filled in.
+
 ## Shutdown
 
 Press CTRL+C in the terminal where the server is running. That sends the `SIGINT` signal, and the server logs its shutdown and exits with status code `0`:
@@ -116,7 +144,7 @@ Received SIGINT, shutting down server.
 Server closed. Exiting.
 ```
 
-Both lines appear in the server's terminal, not in the terminal you sent requests from. Shutting down stops the server from accepting new connections and ends the ones it is still holding, so the process exits as soon as the last connection has closed. Because the exit status is `0`, a clean stop is distinguishable from a failure, which exits with status `1`.
+Both lines appear in the server's terminal, not in the terminal you sent requests from. Shutting down stops the server from accepting new connections. On Node.js v18.2.0 and later it also ends the connections it is still holding, so the process exits as soon as the last one closes; on Node.js v18.0.0 and v18.1 it waits for each client to close its own connection, and an idle keep-alive client delays the exit by at most the keep-alive timeout, 5 seconds by default. Because the exit status is `0`, a clean stop is distinguishable from a failure, which exits with status `1`.
 
 ## PORT configuration
 
@@ -159,5 +187,7 @@ echo $?
 In Windows PowerShell the same rejection is produced by:
 
 ```powershell
-$env:PORT = 'abc'; node server.js
+$env:PORT = 'abc'; node server.js; $LASTEXITCODE
 ```
+
+It reports the same rejection and then prints `1`, the exit status of the rejected start.
