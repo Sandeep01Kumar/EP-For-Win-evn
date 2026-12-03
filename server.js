@@ -129,9 +129,8 @@ function shutdown(server, signal) {
   }
 }
 
-// Contract: the composition root — reads PORT once, validates it, creates the
-// server, registers the three handlers and listens; a rejected PORT exits 1 and
-// the registered SIGINT handler exits 0.
+// Contract: the composition root. A rejected PORT writes the configuration
+// error to stderr and exits 1; the registered SIGINT handler exits 0.
 function startServer() {
   const rawPort = process.env.PORT;
   const port = resolvePort(rawPort);
