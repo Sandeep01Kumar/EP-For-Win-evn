@@ -64,6 +64,12 @@ curl -s -D - -o /dev/null http://localhost:3000/hello
 
 That prints `HTTP/1.1 200 OK` followed by `Content-Type: text/plain` and `Content-Length: 11`.
 
+The same command against any other path prints `HTTP/1.1 404 Not Found` followed by the same `Content-Type: text/plain` and a `Content-Length: 9` for the nine-byte `Not Found` body:
+
+```bash
+curl -s -D - -o /dev/null http://localhost:3000/invalid
+```
+
 A `POST` to `/hello` returns `404`, because the route matches on the method as well as the path:
 
 ```bash

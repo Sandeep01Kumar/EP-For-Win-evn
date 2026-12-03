@@ -12,6 +12,9 @@ const NOT_FOUND_BODY = 'Not Found';
 const CONTENT_TYPE = 'text/plain';
 const SIGNAL_INT = 'SIGINT';
 
+// Contract: PORT is the only configuration input. Absent resolves to 3000;
+// otherwise the raw value must be an integer in 1024-65535 inclusive, or null is
+// returned and startServer reports the value and exits 1 without a socket.
 function resolvePort(rawValue) {
   if (rawValue === undefined) {
     return DEFAULT_PORT;
@@ -28,6 +31,8 @@ function resolvePort(rawValue) {
   return value;
 }
 
+// Contract: one stdout line per request, `<ISO-8601 timestamp> <METHOD> <raw
+// request target>`, written before any routing decision, so the 404 is logged too.
 function logRequest(req) {
   console.log(`${new Date().toISOString()} ${req.method} ${req.url}`);
 }
@@ -40,10 +45,15 @@ function sendText(res, statusCode, body) {
   res.end(body);
 }
 
+// Contract: GET /hello answers 200 with Content-Type: text/plain,
+// Content-Length: 11 and the body "Hello world", 11 ASCII bytes with no newline.
 function handleHello(req, res) {
   sendText(res, 200, HELLO_BODY);
 }
 
+// Contract: the catch-all — any method, any path other than an exact GET /hello —
+// answers 404 with Content-Type: text/plain, Content-Length: 9 and the body
+// "Not Found"; the request target is never echoed in it.
 function handleNotFound(req, res) {
   sendText(res, 404, NOT_FOUND_BODY);
 }
@@ -71,10 +81,14 @@ function handleRequest(req, res) {
   }
 }
 
+// Contract: the single stdout startup line, `Server listening on port <port>`,
+// written once the socket is bound so it reports the port actually in use.
 function logListening(server) {
   console.log(`Server listening on port ${server.address().port}`);
 }
 
+// Contract: a startup failure writes one actionable line to stderr — EADDRINUSE
+// naming the port, any other failure naming its code and message — then exits 1.
 function handleServerError(port, error) {
   if (error.code === 'EADDRINUSE') {
     console.error(
@@ -91,6 +105,8 @@ function handleServerError(port, error) {
   process.exit(1);
 }
 
+// Contract: on the named signal, log `Received <signal>, shutting down server.`,
+// close the server, log `Server closed. Exiting.` once it has closed, and exit 0.
 function shutdown(server, signal) {
   console.log(`Received ${signal}, shutting down server.`);
 
@@ -113,13 +129,17 @@ function shutdown(server, signal) {
   }
 }
 
+// Contract: the composition root — reads PORT once, validates it, creates the
+// server, registers the three handlers and listens; a rejected PORT exits 1 and
+// the registered SIGINT handler exits 0.
 function startServer() {
-  const port = resolvePort(process.env.PORT);
+  const rawPort = process.env.PORT;
+  const port = resolvePort(rawPort);
 
   if (port === null) {
     console.error(
       `Configuration error: PORT must be an integer between ${MIN_PORT} and ${MAX_PORT}. ` +
-        `Received "${process.env.PORT}".`
+        `Received "${rawPort}".`
     );
     process.exit(1);
   }
